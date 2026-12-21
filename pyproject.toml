@@ -16,4 +16,5 @@ ignore = ["S104"]  # binding to 0.0.0.0 is intended inside a container
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-q"

@@ -1,0 +1,32 @@
+# Example configuration. Clients use model *aliases*; the platform decides
+# which backend and which concrete model serve them.
+log_prompts: false
+
+backends:
+  ollama:
+    base_url: http://ollama.llm.svc:11434/v1
+    timeout_seconds: 120          # CPU inference is slow; GPU backends get tighter timeouts
+    max_retries: 1
+  azure-openai:
+    base_url: https://YOUR-RESOURCE.openai.azure.com/openai/v1
+    timeout_seconds: 30
+    api_key_env: AZURE_OPENAI_API_KEY   # in AKS: replace with workload identity token
+
+models:
+  chat-small:
+    backend: ollama
+    model: qwen2.5:0.5b
+    fallback: chat-cloud
+  chat-cloud:
+    backend: azure-openai
+    model: gpt-4o-mini
+    price_per_1k_input: 0.00015
+    price_per_1k_output: 0.0006
+
+clients:
+  - id: team-a
+    # sha256 of "dev-only-key-team-a" - local development only
+    key_sha256: 62c4b6287441c0138db96cc9d43410444fe821e91dfe7a5b5973a44dbc400945
+    allowed_models: [chat-small, chat-cloud]
+    requests_per_minute: 60
+    tokens_per_minute: 50000

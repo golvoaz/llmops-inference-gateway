@@ -1,0 +1,38 @@
+# Pulls the model into the shared volume via the Ollama API. Models are
+# deployment artefacts: pinned by name/tag here, reviewed like any other change.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: model-pull-qwen2-5-0-5b
+spec:
+  backoffLimit: 10
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: model-pull}
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: pull
+          image: ollama/ollama:0.40.18
+          args: ["pull", "qwen2.5:0.5b"]
+          env:
+            - {name: OLLAMA_HOST, value: "http://ollama.llm.svc:11434"}
+            - {name: HOME, value: /tmp}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}

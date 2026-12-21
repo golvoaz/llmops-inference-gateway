@@ -1,0 +1,17 @@
+# GPU node pool: request one GPU and tolerate the GPU taint.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+patches:
+  - target: {kind: StatefulSet, name: ollama}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/tolerations
+        value: [{key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}]
+      - op: add
+        path: /spec/template/spec/nodeSelector
+        value: {accelerator: nvidia}
+      - op: add
+        path: /spec/template/spec/containers/0/resources/limits/nvidia.com~1gpu
+        value: 1

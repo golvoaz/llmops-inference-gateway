@@ -1,0 +1,9 @@
+.git
+.github
+tests
+eval
+deploy
+*.md
+__pycache__
+.pytest_cache
+.ruff_cache

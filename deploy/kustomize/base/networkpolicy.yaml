@@ -1,0 +1,33 @@
+# The model server is reachable only through the gateway (and the pull job):
+# no team can bypass authentication, quotas and usage accounting.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ollama-only-from-gateway
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: ollama}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - {key: app.kubernetes.io/name, operator: In, values: [llm-gateway, model-pull]}
+      ports: [{port: 11434, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gateway-ingress
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: llm-gateway}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [envoy-gateway-system, observability, shop-dev, shop-prod]
+      ports: [{port: 8000, protocol: TCP}]

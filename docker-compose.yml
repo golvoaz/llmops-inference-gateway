@@ -1,0 +1,20 @@
+# docker compose up -d && docker compose exec ollama ollama pull qwen2.5:0.5b
+# curl -H "Authorization: Bearer dev-only-key-team-a" -H 'content-type: application/json' \
+#      -d '{"model":"chat-small","messages":[{"role":"user","content":"Hi"}]}' localhost:8000/v1/chat/completions
+services:
+  gateway:
+    build: .
+    ports: ["8000:8000"]
+    volumes:
+      - ./config/gateway.yaml:/etc/gateway/gateway.yaml:ro
+    read_only: true
+    depends_on: [ollama]
+
+  ollama:
+    image: ollama/ollama:0.40.18
+    volumes:
+      - ollama-models:/root/.ollama
+    # Not published on the host: only the gateway talks to the model server.
+
+volumes:
+  ollama-models:

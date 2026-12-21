@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: llm
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: llm-platform
+    includeSelectors: false
+resources:
+  - namespace.yaml
+  - gateway.yaml
+  - ollama.yaml
+  - model-pull-job.yaml
+  - networkpolicy.yaml
+configMapGenerator:
+  # Hash suffix: a config change rolls the gateway pods automatically.
+  - name: gateway-config
+    files:
+      - gateway.yaml=gateway-config.yaml
+images:
+  - name: llm-gateway
+    newName: ghcr.io/golvoaz/llmops-inference-gateway
+    newTag: main

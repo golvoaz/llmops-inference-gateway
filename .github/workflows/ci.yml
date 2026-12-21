@@ -1,0 +1,73 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * *"   # nightly model eval: catches drift when a model tag is re-pushed
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: ruff check . && ruff format --check .
+      - run: pytest --cov=gateway --cov-fail-under=85
+      - name: Config is valid
+        run: python -c "from gateway.config import load_config; load_config('config/gateway.yaml')"
+
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Render and validate overlays
+        run: |
+          curl -sSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.8.3/kustomize_v5.8.3_linux_amd64.tar.gz" | tar xz
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz" | tar xz
+          for overlay in dev gpu; do
+            ./kustomize build "deploy/kustomize/overlays/${overlay}" | ./kubeconform -strict -summary -kubernetes-version 1.35.0
+          done
+
+  # Behavioural regression test against a real (small) model on CPU.
+  # Not on every PR: it takes minutes and depends on a model download.
+  eval:
+    if: github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      KEY: dev-only-key-team-a
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: Start Ollama and pull the model
+        run: |
+          docker run -d --name ollama -p 11434:11434 ollama/ollama:0.40.18
+          for _ in $(seq 1 30); do curl -sf localhost:11434/ >/dev/null && break; sleep 2; done
+          docker exec ollama ollama pull qwen2.5:0.5b
+      - name: Start gateway
+        run: |
+          sed 's#http://ollama:11434/v1#http://localhost:11434/v1#' config/gateway.yaml > /tmp/gateway.yaml
+          GATEWAY_CONFIG=/tmp/gateway.yaml nohup uvicorn --factory gateway.main:from_env --port 8000 > gateway.log 2>&1 &
+          for _ in $(seq 1 30); do curl -sf localhost:8000/healthz >/dev/null && break; sleep 1; done
+      - name: Golden-set evaluation
+        run: python eval/run_eval.py --url http://localhost:8000 --key "$KEY"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: eval-report
+          path: |
+            eval-report.json
+            gateway.log

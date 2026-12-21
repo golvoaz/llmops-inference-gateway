@@ -18,5 +18,5 @@ configMapGenerator:
       - gateway.yaml=gateway-config.yaml
 images:
   - name: llm-gateway
-    newName: ghcr.io/golvoaz/llmops-inference-gateway
+    newName: ghcr.io/devdatapl/llmops-inference-gateway
     newTag: main

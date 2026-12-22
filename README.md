@@ -6,6 +6,10 @@ centralises what every team would otherwise rebuild: authentication, model allow
 and token limits, retries and **fallback**, **token and cost metrics per team**, tracing with
 GenAI semantic conventions, privacy-safe logging, and a **golden-set evaluation** in CI.
 
+![Output of the checks in llmops-inference-gateway](docs/images/demo.png)
+
+*Every push asks a real small model five questions through the gateway. It fails one, and the gate allows that. From the CI log, shortened.*
+
 ## Architecture
 
 ```mermaid
@@ -89,7 +93,7 @@ counts and latency, never message content, unless `log_prompts` is enabled delib
   token counting from the stream.
 - Limits are per replica (in memory). Exact global quotas need a shared store such as Redis.
 - Static API keys in config. In a company setting, clients would authenticate with Entra ID
-  tokens (see [`workload-identity-zero-secrets`](../workload-identity-zero-secrets)) and the
+  tokens (see [`workload-identity-zero-secrets`](https://github.com/devdatapl/workload-identity-zero-secrets)) and the
   gateway would call Azure OpenAI with its own managed identity instead of a key.
 - Ollama is a dev/CPU backend. For production throughput vLLM with continuous batching on GPU
   nodes would replace it behind the same API.
